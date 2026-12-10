@@ -126,7 +126,9 @@ cp -R xcode/.xcode-build/Build/Products/Release/AeroSpace.app .release/
 codesign --verify --deep --strict .release/AeroSpace.app
 
 if [ "$mode" = release ]; then
-    cp .build/apple/Products/Release/aerospace .release/aerospace
+    # Ask swift where it put the build: the folder differs between toolchains
+    cp "$(/usr/bin/swift build -c release --arch arm64 --arch x86_64 --product aerospace --show-bin-path)/aerospace" \
+        .release/aerospace
     codesign --force --sign "$identity" .release/aerospace
     codesign --verify --strict .release/aerospace
     for bin in .release/AeroSpace.app/Contents/MacOS/AeroSpace .release/aerospace; do
