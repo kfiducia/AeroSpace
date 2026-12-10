@@ -32,6 +32,23 @@ struct DragDropSplitTest {
         assertEquals(dropPreviewRect(for: .swap, in: wide).components, wide.components)
     }
 
+    @Test func testDropPreviews_splitShowsOnlyTheHalfTheWindowWillTake() {
+        let previews = dropPreviews(zone: .split(.v, insertBefore: true), targetRect: tall, originRect: wide)
+        assertEquals(previews.map(\.style), [.split])
+        assertEquals(previews.map(\.rect.components), [[100, 0, 500, 500]])
+    }
+
+    @Test func testDropPreviews_swapShowsTargetAndOrigin() {
+        let previews = dropPreviews(zone: .swap, targetRect: tall, originRect: wide)
+        assertEquals(previews.map(\.style), [.swap, .swap])
+        assertEquals(previews.map(\.rect.components), [tall.components, wide.components])
+    }
+
+    @Test func testDropPreviews_swapWithUnknownOriginShowsOnlyTarget() {
+        let previews = dropPreviews(zone: .swap, targetRect: tall, originRect: nil)
+        assertEquals(previews.map(\.style), [.swap])
+    }
+
     @Test func testSplit_twoTallTilesBecomeOneStack() {
         var window1: Window!
         var window2: Window!

@@ -89,6 +89,40 @@ private func splitWindow(_ target: Window, with window: Window, _ orientation: O
 // MARK: - Drag state
 
 @MainActor private var pendingDragDrop: (window: Window, action: DragDropAction)? = nil
+/// Where the dragged window was laid out before the drag started. Swapping sends the target there
+@MainActor private var dragOrigin: (windowId: OpaqueWindowId, rect: Rect)? = nil
+
+/// Must be called before the dragged window's `lastAppliedLayoutPhysicalRect` is reset
+@MainActor
+func rememberDragOriginIfNeeded(_ window: Window) {
+    if dragOrigin?.windowId == window.windowId { return }
+    if let rect = window.lastAppliedLayoutPhysicalRect {
+        dragOrigin = (window.windowId, rect)
+    }
+}
+
+enum DropPreviewStyle: Equatable {
+    /// Solid fill. The dragged window will take this area
+    case split
+    /// Dashed border with a swap icon. The dragged window and the target trade places
+    case swap
+}
+
+struct DropPreview {
+    let rect: Rect
+    let style: DropPreviewStyle
+}
+
+/// What to draw for the given drop. A swap highlights both the target and the slot the dragged window came from, so
+/// that it's clear where the target will go
+func dropPreviews(zone: DropZone, targetRect: Rect, originRect: Rect?) -> [DropPreview] {
+    switch zone {
+        case .split:
+            return [DropPreview(rect: dropPreviewRect(for: zone, in: targetRect), style: .split)]
+        case .swap:
+            return [DropPreview(rect: targetRect, style: .swap)] + (originRect.map { [DropPreview(rect: $0, style: .swap)] } ?? [])
+    }
+}
 
 /// Called on every move event of a tiling window that is dragged with the mouse. Only records what would happen on
 /// drop and shows the preview. The tree is changed in ``applyPendingDragDropIfAny``
@@ -97,10 +131,11 @@ func updatePendingDragDrop(_ window: Window, mouseLocation: Point, targetWorkspa
     if let target, let targetRect = target.lastAppliedLayoutPhysicalRect {
         let zone = dropZone(for: mouseLocation, in: targetRect)
         pendingDragDrop = (window, .dropOnWindow(target, zone))
-        DropPreviewPanel.shared.show(dropPreviewRect(for: zone, in: targetRect))
+        let originRect = dragOrigin?.windowId == window.windowId ? dragOrigin?.rect : nil
+        showDropPreviews(dropPreviews(zone: zone, targetRect: targetRect, originRect: originRect))
     } else if targetWorkspace != window.nodeWorkspace {
         pendingDragDrop = (window, .moveToWorkspace(targetWorkspace))
-        DropPreviewPanel.shared.show(targetWorkspace.workspaceMonitorInfo.visibleRectPaddedByOuterGaps)
+        showDropPreviews([DropPreview(rect: targetWorkspace.workspaceMonitorInfo.visibleRectPaddedByOuterGaps, style: .split)])
     } else {
         cancelPendingDragDrop()
     }
@@ -109,13 +144,14 @@ func updatePendingDragDrop(_ window: Window, mouseLocation: Point, targetWorkspa
 @MainActor
 func cancelPendingDragDrop() {
     pendingDragDrop = nil
-    DropPreviewPanel.shared.hide()
+    showDropPreviews([])
 }
 
-/// Returns `true` if the tree was changed
+/// Called on mouse up. Returns `true` if the tree was changed
 @MainActor
 func applyPendingDragDropIfAny() -> Bool {
-    DropPreviewPanel.shared.hide()
+    showDropPreviews([])
+    dragOrigin = nil
     guard let (window, action) = pendingDragDrop else { return false }
     pendingDragDrop = nil
     guard window.isBound, window.parent is TilingContainer else { return false }
@@ -128,11 +164,24 @@ func applyPendingDragDropIfAny() -> Bool {
 
 // MARK: - Preview overlay
 
-final class DropPreviewPanel: NSPanel {
-    @MainActor static let shared = DropPreviewPanel()
+@MainActor private let dropPreviewPanels = [DropPreviewPanel(), DropPreviewPanel()]
+
+@MainActor
+private func showDropPreviews(_ previews: [DropPreview]) {
+    for (index, panel) in dropPreviewPanels.enumerated() {
+        if let preview = previews.getOrNil(atIndex: index) {
+            panel.show(preview)
+        } else {
+            panel.hide()
+        }
+    }
+}
+
+private final class DropPreviewPanel: NSPanel {
+    private let previewView = DropPreviewView()
 
     @MainActor
-    private init() {
+    init() {
         super.init(
             contentRect: .zero,
             styleMask: [.nonactivatingPanel, .borderless],
@@ -147,19 +196,15 @@ final class DropPreviewPanel: NSPanel {
         hasShadow = false
         isOpaque = false
         backgroundColor = .clear
-        let view = NSView()
-        view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.25).cgColor
-        view.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.9).cgColor
-        view.layer?.borderWidth = 3
-        view.layer?.cornerRadius = 10
-        contentView = view
+        contentView = previewView
     }
 
     @MainActor
-    func show(_ rect: Rect) {
+    func show(_ preview: DropPreview) {
+        previewView.style = preview.style
         // AeroSpace's Rect has its origin at the top-left of the main monitor, with y pointing down.
         // Cocoa window frames have their origin at the bottom-left, with y pointing up
+        let rect = preview.rect
         let frame = NSRect(x: rect.minX, y: mainMonitorInfo.height - rect.maxY, width: rect.width, height: rect.height)
         if frame != self.frame { setFrame(frame, display: true) }
         if !isVisible { orderFrontRegardless() }
@@ -168,5 +213,62 @@ final class DropPreviewPanel: NSPanel {
     @MainActor
     func hide() {
         if isVisible { orderOut(nil) }
+    }
+}
+
+private final class DropPreviewView: NSView {
+    private let borderLayer = CAShapeLayer()
+    private let iconView = NSImageView()
+    private let borderWidth: CGFloat = 3
+    private let cornerRadius: CGFloat = 10
+    private let iconSize: CGFloat = 56
+
+    var style: DropPreviewStyle = .split {
+        didSet { if style != oldValue { applyStyle() } }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = cornerRadius
+        borderLayer.fillColor = nil
+        borderLayer.lineWidth = borderWidth
+        layer?.addSublayer(borderLayer)
+        iconView.image = NSImage(systemSymbolName: "arrow.left.arrow.right", accessibilityDescription: "Swap")?
+            .withSymbolConfiguration(.init(pointSize: iconSize * 0.6, weight: .semibold))
+        iconView.contentTintColor = .controlAccentColor
+        iconView.wantsLayer = true
+        iconView.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.85).cgColor
+        iconView.layer?.cornerRadius = iconSize / 2
+        addSubview(iconView)
+        applyStyle()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { die("init(coder:) is not supported") }
+
+    private func applyStyle() {
+        let accent = NSColor.controlAccentColor
+        switch style {
+            case .split:
+                layer?.backgroundColor = accent.withAlphaComponent(0.25).cgColor
+                borderLayer.strokeColor = accent.withAlphaComponent(0.9).cgColor
+                borderLayer.lineDashPattern = nil
+                iconView.isHidden = true
+            case .swap:
+                layer?.backgroundColor = accent.withAlphaComponent(0.1).cgColor
+                borderLayer.strokeColor = accent.withAlphaComponent(0.9).cgColor
+                borderLayer.lineDashPattern = [12, 8]
+                iconView.isHidden = false
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        let inset = borderWidth / 2
+        let borderRect = bounds.insetBy(dx: inset, dy: inset)
+        borderLayer.frame = bounds
+        borderLayer.path = NSBezierPath(roundedRect: borderRect, xRadius: cornerRadius - inset, yRadius: cornerRadius - inset).cgPath
+        iconView.frame = NSRect(x: bounds.midX - iconSize / 2, y: bounds.midY - iconSize / 2, width: iconSize, height: iconSize)
     }
 }
