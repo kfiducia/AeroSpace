@@ -13,7 +13,7 @@ It's the AeroSpace that runs on **studio**, installed by nix-config. Other Macs 
 | Branch | Base | Use |
 |---|---|---|
 | `kf-stable` | `v0.21.3-Beta` release | **The daily driver.** What studio runs. This file lives here. |
-| `drag-drop-split` | upstream `main` | The feature as an upstream contribution. Not for daily use. |
+| `drag-drop-split` | upstream `main` | The feature as an upstream contribution. Not for daily use. Its build scripts need `swiftly` (nix-config installs it on fork hosts; once per Mac: `swiftly init --no-modify-profile --assume-yes --skip-install`, then `swiftly install` in the checkout). |
 | `kf-daily` | upstream `main` | Retired: unreleased upstream code crashed at startup (2026-12-10). |
 
 Why not upstream `main` for daily use: it's far past the last release, and its unreleased
