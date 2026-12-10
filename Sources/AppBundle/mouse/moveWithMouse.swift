@@ -61,7 +61,10 @@ private func moveTilingWindow(_ window: Window) {
         let swapTarget = mouseLocation
             .findWindowRecursively(in: targetWorkspace.rootTilingContainer, virtual: false, fullscreenCoversAll: false)?
             .takeIf { $0 != window }
-        if targetWorkspace != window.nodeWorkspace { // Move window to a different monitor
+        if config.experimentalDragAndDropSplit {
+            // Don't change the tree while dragging. Show where the window will go, and move it on mouse up
+            updatePendingDragDrop(window, mouseLocation: mouseLocation, targetWorkspace: targetWorkspace, target: swapTarget)
+        } else if targetWorkspace != window.nodeWorkspace { // Move window to a different monitor
             let parent: TilingContainer
             let index: Int
             if let swapTarget,

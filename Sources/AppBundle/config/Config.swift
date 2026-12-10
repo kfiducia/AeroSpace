@@ -42,6 +42,7 @@ struct Config: Withable {
     var defaultRootContainerLayout: Layout = .tiles
     var defaultRootContainerOrientation: DefaultContainerOrientation = .auto
     var experimentalNativeTabs: Bool = false
+    var experimentalDragAndDropSplit: Bool = false
     var startAtLogin: Bool = false
     var autoReloadConfig: Bool = false
     var automaticallyUnhideMacosHiddenApps: Bool = false
