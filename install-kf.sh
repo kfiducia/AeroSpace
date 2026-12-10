@@ -157,7 +157,7 @@ if [ "$mode" = release ]; then
     for _ in 1 2 3 4 5 6; do
         hash=$(nix build --no-link --impure --expr \
             "(builtins.getFlake \"nixpkgs\").legacyPackages.\${builtins.currentSystem}.fetchzip { url = \"$url\"; hash = \"\"; }" \
-            2>&1 | sed -n 's/^ *got: *//p')
+            2>&1 | sed -n 's/^ *got: *//p' || true)
         [ -n "$hash" ] && break
         sleep 10
     done
