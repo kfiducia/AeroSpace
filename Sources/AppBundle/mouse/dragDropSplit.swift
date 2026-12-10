@@ -268,7 +268,9 @@ private final class DropPreviewView: NSView {
         let inset = borderWidth / 2
         let borderRect = bounds.insetBy(dx: inset, dy: inset)
         borderLayer.frame = bounds
-        borderLayer.path = NSBezierPath(roundedRect: borderRect, xRadius: cornerRadius - inset, yRadius: cornerRadius - inset).cgPath
+        let path = CGMutablePath() // NSBezierPath.cgPath needs macOS 14. AeroSpace supports macOS 13
+        path.addRoundedRect(in: borderRect, cornerWidth: cornerRadius - inset, cornerHeight: cornerRadius - inset)
+        borderLayer.path = path
         iconView.frame = NSRect(x: bounds.midX - iconSize / 2, y: bounds.midY - iconSize / 2, width: iconSize, height: iconSize)
     }
 }
