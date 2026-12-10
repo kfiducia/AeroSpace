@@ -132,8 +132,8 @@ if [ "$mode" = release ]; then
     codesign --force --sign "$identity" .release/aerospace
     codesign --verify --strict .release/aerospace
     for bin in .release/AeroSpace.app/Contents/MacOS/AeroSpace .release/aerospace; do
-        lipo -archs "$bin" | grep -q 'x86_64 arm64' || { echo "$bin isn't universal" >&2; exit 1; }
-        strings "$bin" | grep -qF "$(git rev-parse HEAD)" || { echo "$bin lacks the git hash" >&2; exit 1; }
+        lipo -archs "$bin" | grep 'x86_64 arm64' > /dev/null || { echo "$bin isn't universal" >&2; exit 1; }
+        strings "$bin" | grep -F "$(git rev-parse HEAD)" > /dev/null || { echo "$bin lacks the git hash" >&2; exit 1; }
     done
     name="AeroSpace-v$version"
     rm -rf ".release/$name" ".release/$name.zip"
@@ -143,7 +143,7 @@ if [ "$mode" = release ]; then
     # No xattrs/resource forks: ditto would store them as ._* files, which non-Apple unzip (nix's
     # fetchzip) writes out as real files inside the bundle, breaking the code signature's seal
     (cd .release && ditto -c -k --norsrc --noextattr --noqtn --noacl --keepParent "$name" "$name.zip")
-    if unzip -Z1 ".release/$name.zip" | grep -q '/\._'; then echo "The zip has ._* files" >&2; exit 1; fi
+    if [ -n "$(unzip -Z1 ".release/$name.zip" | grep '/\._' || true)" ]; then echo "The zip has ._* files" >&2; exit 1; fi
     tag="kf-v$version"
     git tag -s "$tag" -m "AeroSpace $version (kfiducia fork)"
     git push -q origin "$tag"
