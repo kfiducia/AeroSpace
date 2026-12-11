@@ -32,12 +32,28 @@ private func moveWithMouse(_ window: Window) async throws { // todo cover with t
         case .macosFullscreenWindowsContainer, .macosMinimizedWindowsContainer, .macosPopupWindowsContainer, .macosHiddenAppsWindowsContainer:
             return // Unconventional windows can't be moved with mouse
         case .tilingContainer:
-            // Resizing from the left or top edge moves the window too, so macOS also sends "moved" notifications.
-            // Once resizeWithMouse has seen the size change, they are not a drag
-            if config.experimentalDragAndDropSplit && isResizedWithMouse(window) { return }
+            if config.experimentalDragAndDropSplit, try await !isDragOfTilingWindow(window) { return }
             moveTilingWindow(window)
         case .unbound: return
     }
+}
+
+/// Resizing from the left or top edge moves the window too, so macOS also sends "moved" notifications for a resize.
+/// With drag-and-drop split on, only a gesture that moves the window without changing its size is a drag
+@MainActor
+private func isDragOfTilingWindow(_ window: Window) async throws -> Bool {
+    if isResizedWithMouse(window) { return false }
+    guard let rect = try await window.getAxRect(.cancellable) else { return false }
+    // The awaits before this point can outlive the gesture. After mouse up, a move must not queue a drop that the
+    // next click would apply. No awaits from here to the tree changes in moveTilingWindow
+    if !isLeftMouseButtonDown { return false }
+    let start = gestureStartRect(window, current: rect)
+    if isResize(currentSize: rect, originalSize: start) {
+        markResizedWithMouse(window)
+        return false
+    }
+    // Once the drag has started (moveTilingWindow remembered its origin), keep following it
+    return dragOriginRect(window) != nil || isDragStarted(currentRect: rect, startRect: start)
 }
 
 @MainActor

@@ -31,8 +31,15 @@ final class DragDropSplitTest: XCTestCase {
         assertEquals(isResize(currentSize: Rect(topLeftX: 160, topLeftY: 0, width: 440, height: 1000), originalSize: tall), true)
         // Resized from the top edge
         assertEquals(isResize(currentSize: Rect(topLeftX: 100, topLeftY: 50, width: 500, height: 950), originalSize: tall), true)
-        // A few pixels of rounding (or a terminal snapping to its cell grid) is not a resize
+        // A few pixels of rounding is not a resize. (A terminal's cell-grid snapping is bigger, which is why the
+        // baseline is the window's actual size when the gesture started, not its laid-out size)
         assertEquals(isResize(currentSize: Rect(topLeftX: 103, topLeftY: 2, width: 497, height: 998), originalSize: tall), false)
+    }
+
+    func testIsDragStarted_needsSomeDistance() {
+        assertEquals(isDragStarted(currentRect: Rect(topLeftX: 104, topLeftY: 3, width: 500, height: 1000), startRect: tall), false)
+        assertEquals(isDragStarted(currentRect: Rect(topLeftX: 112, topLeftY: 0, width: 500, height: 1000), startRect: tall), true)
+        assertEquals(isDragStarted(currentRect: Rect(topLeftX: 100, topLeftY: -15, width: 500, height: 1000), startRect: tall), true)
     }
 
     func testDropPreviewRect() {

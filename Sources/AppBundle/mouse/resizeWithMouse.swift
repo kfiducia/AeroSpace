@@ -46,9 +46,8 @@ private func resizeWithMouse(_ window: Window) async throws { // todo cover with
             return // Nothing to do for floating, or unconventional windows
         case .tilingContainer:
             guard let rect = try await window.getAxRect(.cancellable) else { return }
-            if config.experimentalDragAndDropSplit,
-               let origin = window.lastAppliedLayoutPhysicalRect ?? dragOriginRect(window),
-               isResize(currentSize: rect, originalSize: origin)
+            if config.experimentalDragAndDropSplit, isLeftMouseButtonDown,
+               isResize(currentSize: rect, originalSize: gestureStartRect(window, current: rect))
             {
                 // Cancels a drop that "moved" notifications of this resize may have queued, and restores
                 // lastAppliedLayoutPhysicalRect if they cleared it

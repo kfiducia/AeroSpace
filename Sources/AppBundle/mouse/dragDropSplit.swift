@@ -93,6 +93,25 @@ private func splitWindow(_ target: Window, with window: Window, _ orientation: O
 @MainActor private var dragOrigin: (windowId: UInt32, rect: Rect)? = nil
 /// Set once the current mouse gesture on this window turns out to be a resize, not a drag. Cleared on mouse up
 @MainActor private var resizingWindowId: UInt32? = nil
+/// The window's actual (AX) rect the first time the current mouse gesture saw it. Cleared on mouse up
+@MainActor private var gestureStart: (windowId: UInt32, rect: Rect)? = nil
+
+/// The baseline to tell a drag from a resize. Not the laid-out rect: terminals snap to their cell grid and apps with a
+/// minimum size overflow their tile, so the actual size can differ from the laid-out one without any resize
+@MainActor
+func gestureStartRect(_ window: Window, current: Rect) -> Rect {
+    if let gestureStart, gestureStart.windowId == window.windowId { return gestureStart.rect }
+    gestureStart = (window.windowId, current)
+    return current
+}
+
+/// The window counts as dragged once it has moved this far, so that the first pixels of a resize from the left or
+/// top edge (which move the window too) don't show a drop preview or drop on mouse up
+private let dragThreshold: CGFloat = 10
+
+func isDragStarted(currentRect rect: Rect, startRect start: Rect) -> Bool {
+    abs(rect.minX - start.minX) >= dragThreshold || abs(rect.minY - start.minY) >= dragThreshold
+}
 
 /// Must be called before the dragged window's `lastAppliedLayoutPhysicalRect` is reset
 @MainActor
@@ -187,6 +206,7 @@ func applyPendingDragDropIfAny() -> Bool {
     showDropPreviews([])
     dragOrigin = nil
     resizingWindowId = nil
+    gestureStart = nil
     guard let (window, action) = pendingDragDrop else { return false }
     pendingDragDrop = nil
     guard window.isBound, window.parent is TilingContainer else { return false }
