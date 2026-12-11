@@ -47,6 +47,8 @@ private func isDragOfTilingWindow(_ window: Window) async throws -> Bool {
     // The awaits before this point can outlive the gesture. After mouse up, a move must not queue a drop that the
     // next click would apply. No awaits from here to the tree changes in moveTilingWindow
     if !isLeftMouseButtonDown { return false }
+    // Keep relayout off the held window even before it counts as a drag, as moveTilingWindow would. Mouse up resets it
+    currentlyManipulatedWithMouseWindowId = window.windowId
     let start = gestureStartRect(window, current: rect)
     if isResize(currentSize: rect, originalSize: start) {
         markResizedWithMouse(window)

@@ -105,6 +105,13 @@ func gestureStartRect(_ window: Window, current: Rect) -> Rect {
     return current
 }
 
+/// Called on every mouse up, also when drag-and-drop split is off, so a gesture's state never leaks into the next one
+@MainActor
+func resetMouseGestureState() {
+    resizingWindowId = nil
+    gestureStart = nil
+}
+
 /// The window counts as dragged once it has moved this far, so that the first pixels of a resize from the left or
 /// top edge (which move the window too) don't show a drop preview or drop on mouse up
 private let dragThreshold: CGFloat = 10
@@ -205,8 +212,7 @@ func cancelPendingDragDrop() {
 func applyPendingDragDropIfAny() -> Bool {
     showDropPreviews([])
     dragOrigin = nil
-    resizingWindowId = nil
-    gestureStart = nil
+    resetMouseGestureState()
     guard let (window, action) = pendingDragDrop else { return false }
     pendingDragDrop = nil
     guard window.isBound, window.parent is TilingContainer else { return false }
