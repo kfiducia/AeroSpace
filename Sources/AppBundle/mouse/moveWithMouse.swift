@@ -32,6 +32,9 @@ private func moveWithMouse(_ window: Window) async throws { // todo cover with t
         case .macosFullscreenWindowsContainer, .macosMinimizedWindowsContainer, .macosPopupWindowsContainer, .macosHiddenAppsWindowsContainer:
             return // Unconventional windows can't be moved with mouse
         case .tilingContainer:
+            // Resizing from the left or top edge moves the window too, so macOS also sends "moved" notifications.
+            // Once resizeWithMouse has seen the size change, they are not a drag
+            if config.experimentalDragAndDropSplit && isResizedWithMouse(window) { return }
             moveTilingWindow(window)
         case .unbound: return
     }

@@ -24,6 +24,17 @@ final class DragDropSplitTest: XCTestCase {
         assertEquals(dropZone(for: CGPoint(x: 500, y: 450), in: wide), .swap)
     }
 
+    func testIsResize_dragKeepsSizeResizeChangesIt() {
+        // Dragged: moved, same size
+        assertEquals(isResize(currentSize: Rect(topLeftX: 400, topLeftY: 300, width: 500, height: 1000), originalSize: tall), false)
+        // Resized from the left edge: moved and narrower. macOS reports it as "moved" too
+        assertEquals(isResize(currentSize: Rect(topLeftX: 160, topLeftY: 0, width: 440, height: 1000), originalSize: tall), true)
+        // Resized from the top edge
+        assertEquals(isResize(currentSize: Rect(topLeftX: 100, topLeftY: 50, width: 500, height: 950), originalSize: tall), true)
+        // A few pixels of rounding (or a terminal snapping to its cell grid) is not a resize
+        assertEquals(isResize(currentSize: Rect(topLeftX: 103, topLeftY: 2, width: 497, height: 998), originalSize: tall), false)
+    }
+
     func testDropPreviewRect() {
         assertEquals(dropPreviewRect(for: .split(.v, insertBefore: true), in: tall).components, [100, 0, 500, 500])
         assertEquals(dropPreviewRect(for: .split(.v, insertBefore: false), in: tall).components, [100, 500, 500, 500])
