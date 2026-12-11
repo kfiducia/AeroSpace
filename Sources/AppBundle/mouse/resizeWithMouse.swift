@@ -25,6 +25,7 @@ func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutabl
 
 @MainActor
 func resetManipulatedWithMouseIfPossible() async throws {
+    resetMouseGestureState()
     if currentlyManipulatedWithMouseWindowId != nil {
         currentlyManipulatedWithMouseWindowId = nil
         for workspace in Workspace.all {
@@ -46,6 +47,13 @@ private func resizeWithMouse(_ window: Window) async throws { // todo cover with
             return // Nothing to do for floating, or unconventional windows
         case .tilingContainer:
             guard let rect = try await window.getAxRect(.cancellable) else { return }
+            if config.experimentalDragAndDropSplit, isLeftMouseButtonDown,
+               isResize(currentSize: rect, originalSize: gestureStartRect(window, current: rect))
+            {
+                // Cancels a drop that "moved" notifications of this resize may have queued, and restores
+                // lastAppliedLayoutPhysicalRect if they cleared it
+                markResizedWithMouse(window)
+            }
             guard let lastAppliedLayoutRect = window.lastAppliedLayoutPhysicalRect else { return }
             let (lParent, lOwnIndex) = window.closestParent(hasChildrenInDirection: .left, withLayout: .tiles) ?? (nil, nil)
             let (dParent, dOwnIndex) = window.closestParent(hasChildrenInDirection: .down, withLayout: .tiles) ?? (nil, nil)
