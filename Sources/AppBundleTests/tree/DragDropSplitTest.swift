@@ -1,30 +1,31 @@
 @testable import AppBundle
 import Common
 import Foundation
-import XCTest
+import Testing
 
 @MainActor
-final class DragDropSplitTest: XCTestCase {
-    override func setUp() async throws { setUpWorkspacesForTests() }
+@Suite(.serializedGlobally)
+struct DragDropSplitTest {
+    init() { setUpWorkspacesForTests() }
 
     private let tall = Rect(topLeftX: 100, topLeftY: 0, width: 500, height: 1000)
     private let wide = Rect(topLeftX: 0, topLeftY: 200, width: 1000, height: 500)
 
-    func testDropZone_tallTargetSplitsTopAndBottom() {
-        assertEquals(dropZone(for: CGPoint(x: 350, y: 100), in: tall), .split(.v, insertBefore: true))
-        assertEquals(dropZone(for: CGPoint(x: 350, y: 900), in: tall), .split(.v, insertBefore: false))
-        assertEquals(dropZone(for: CGPoint(x: 350, y: 500), in: tall), .swap)
+    @Test func testDropZone_tallTargetSplitsTopAndBottom() {
+        assertEquals(dropZone(for: Point(x: 350, y: 100), in: tall), .split(.v, insertBefore: true))
+        assertEquals(dropZone(for: Point(x: 350, y: 900), in: tall), .split(.v, insertBefore: false))
+        assertEquals(dropZone(for: Point(x: 350, y: 500), in: tall), .swap)
         // Being near the left/right edge doesn't matter for a tall target
-        assertEquals(dropZone(for: CGPoint(x: 105, y: 500), in: tall), .swap)
+        assertEquals(dropZone(for: Point(x: 105, y: 500), in: tall), .swap)
     }
 
-    func testDropZone_wideTargetSplitsLeftAndRight() {
-        assertEquals(dropZone(for: CGPoint(x: 100, y: 450), in: wide), .split(.h, insertBefore: true))
-        assertEquals(dropZone(for: CGPoint(x: 900, y: 450), in: wide), .split(.h, insertBefore: false))
-        assertEquals(dropZone(for: CGPoint(x: 500, y: 450), in: wide), .swap)
+    @Test func testDropZone_wideTargetSplitsLeftAndRight() {
+        assertEquals(dropZone(for: Point(x: 100, y: 450), in: wide), .split(.h, insertBefore: true))
+        assertEquals(dropZone(for: Point(x: 900, y: 450), in: wide), .split(.h, insertBefore: false))
+        assertEquals(dropZone(for: Point(x: 500, y: 450), in: wide), .swap)
     }
 
-    func testIsResize_dragKeepsSizeResizeChangesIt() {
+    @Test func testIsResize_dragKeepsSizeResizeChangesIt() {
         // Dragged: moved, same size
         assertEquals(isResize(currentSize: Rect(topLeftX: 400, topLeftY: 300, width: 500, height: 1000), originalSize: tall), false)
         // Resized from the left edge: moved and narrower. macOS reports it as "moved" too
@@ -36,37 +37,37 @@ final class DragDropSplitTest: XCTestCase {
         assertEquals(isResize(currentSize: Rect(topLeftX: 103, topLeftY: 2, width: 497, height: 998), originalSize: tall), false)
     }
 
-    func testIsDragStarted_needsSomeDistance() {
+    @Test func testIsDragStarted_needsSomeDistance() {
         assertEquals(isDragStarted(currentRect: Rect(topLeftX: 104, topLeftY: 3, width: 500, height: 1000), startRect: tall), false)
         assertEquals(isDragStarted(currentRect: Rect(topLeftX: 112, topLeftY: 0, width: 500, height: 1000), startRect: tall), true)
         assertEquals(isDragStarted(currentRect: Rect(topLeftX: 100, topLeftY: -15, width: 500, height: 1000), startRect: tall), true)
     }
 
-    func testDropPreviewRect() {
+    @Test func testDropPreviewRect() {
         assertEquals(dropPreviewRect(for: .split(.v, insertBefore: true), in: tall).components, [100, 0, 500, 500])
         assertEquals(dropPreviewRect(for: .split(.v, insertBefore: false), in: tall).components, [100, 500, 500, 500])
         assertEquals(dropPreviewRect(for: .split(.h, insertBefore: false), in: wide).components, [500, 200, 500, 500])
         assertEquals(dropPreviewRect(for: .swap, in: wide).components, wide.components)
     }
 
-    func testDropPreviews_splitShowsOnlyTheHalfTheWindowWillTake() {
+    @Test func testDropPreviews_splitShowsOnlyTheHalfTheWindowWillTake() {
         let previews = dropPreviews(zone: .split(.v, insertBefore: true), targetRect: tall, originRect: wide)
         assertEquals(previews.map(\.style), [.split])
         assertEquals(previews.map(\.rect.components), [[100, 0, 500, 500]])
     }
 
-    func testDropPreviews_swapShowsTargetAndOrigin() {
+    @Test func testDropPreviews_swapShowsTargetAndOrigin() {
         let previews = dropPreviews(zone: .swap, targetRect: tall, originRect: wide)
         assertEquals(previews.map(\.style), [.swap, .swap])
         assertEquals(previews.map(\.rect.components), [tall.components, wide.components])
     }
 
-    func testDropPreviews_swapWithUnknownOriginShowsOnlyTarget() {
+    @Test func testDropPreviews_swapWithUnknownOriginShowsOnlyTarget() {
         let previews = dropPreviews(zone: .swap, targetRect: tall, originRect: nil)
         assertEquals(previews.map(\.style), [.swap])
     }
 
-    func testSplit_twoTallTilesBecomeOneStack() {
+    @Test func testSplit_twoTallTilesBecomeOneStack() {
         var window1: Window!
         var window2: Window!
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
@@ -79,7 +80,7 @@ final class DragDropSplitTest: XCTestCase {
         ]))
     }
 
-    func testSplit_insertBefore() {
+    @Test func testSplit_insertBefore() {
         var window1: Window!
         var window3: Window!
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
@@ -94,7 +95,7 @@ final class DragDropSplitTest: XCTestCase {
         ]))
     }
 
-    func testSplit_parentWithSameOrientationTakesHalfOfTargetSpace() {
+    @Test func testSplit_parentWithSameOrientationTakesHalfOfTargetSpace() {
         var window1: Window!
         var window3: Window!
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
@@ -108,7 +109,7 @@ final class DragDropSplitTest: XCTestCase {
         assertEquals(window3.getWeight(.h), 1)
     }
 
-    func testSplit_intoNestedContainerOnAnotherWorkspace() {
+    @Test func testSplit_intoNestedContainerOnAnotherWorkspace() {
         var window1: Window!
         var window3: Window!
         Workspace.get(byName: name).rootTilingContainer.apply {
@@ -127,7 +128,7 @@ final class DragDropSplitTest: XCTestCase {
         ]))
     }
 
-    func testSwap() {
+    @Test func testSwap() {
         var window1: Window!
         var window2: Window!
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
@@ -139,7 +140,7 @@ final class DragDropSplitTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(3), .window(1)]))
     }
 
-    func testDropOnSelfIsNoop() {
+    @Test func testDropOnSelfIsNoop() {
         var window1: Window!
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
             window1 = TestWindow.new(id: 1, parent: $0)
@@ -149,11 +150,11 @@ final class DragDropSplitTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
     }
 
-    func testConfigKeyParses() {
+    @Test func testConfigKeyParses() {
         let result = parseConfig("experimental-drag-and-drop-split = true")
         assertEquals(result.errors, [])
         assertEquals(result.config.experimentalDragAndDropSplit, true)
-        assertEquals(parseConfig("").config.experimentalDragAndDropSplit, true) // kf fork default
+        assertEquals(parseConfig("").config.experimentalDragAndDropSplit, false)
     }
 }
 

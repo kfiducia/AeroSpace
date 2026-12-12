@@ -19,7 +19,7 @@ enum DragDropAction: Equatable {
 }
 
 /// Which zone of `rect` the `point` is in. A tall rect is split top/bottom, a wide rect is split left/right
-func dropZone(for point: CGPoint, in rect: Rect) -> DropZone {
+func dropZone(for point: Point, in rect: Rect) -> DropZone {
     let orientation: Orientation = rect.height >= rect.width ? .v : .h
     let start = orientation == .h ? rect.minX : rect.minY
     let length = rect.getDimension(orientation)
@@ -70,7 +70,7 @@ private func splitWindow(_ target: Window, with window: Window, _ orientation: O
         // The parent already stacks windows along the split axis. Give half of the target's space to the window
         let halfWeight = target.getWeight(orientation) / 2
         target.setWeight(orientation, halfWeight)
-        let index = target.ownIndex.orDie()
+        let index = target.ownIndex(in: .all).orDie()
         window.bind(to: parent, adaptiveWeight: halfWeight, index: insertBefore ? index : index + 1)
     } else {
         let prevBinding = target.unbindFromParent()
@@ -90,11 +90,11 @@ private func splitWindow(_ target: Window, with window: Window, _ orientation: O
 
 @MainActor private var pendingDragDrop: (window: Window, action: DragDropAction)? = nil
 /// Where the dragged window was laid out before the drag started. Swapping sends the target there
-@MainActor private var dragOrigin: (windowId: UInt32, rect: Rect)? = nil
+@MainActor private var dragOrigin: (windowId: OpaqueWindowId, rect: Rect)? = nil
 /// Set once the current mouse gesture on this window turns out to be a resize, not a drag. Cleared on mouse up
-@MainActor private var resizingWindowId: UInt32? = nil
+@MainActor private var resizingWindowId: OpaqueWindowId? = nil
 /// The window's actual (AX) rect the first time the current mouse gesture saw it. Cleared on mouse up
-@MainActor private var gestureStart: (windowId: UInt32, rect: Rect)? = nil
+@MainActor private var gestureStart: (windowId: OpaqueWindowId, rect: Rect)? = nil
 
 /// The baseline to tell a drag from a resize. Not the laid-out rect: terminals snap to their cell grid and apps with a
 /// minimum size overflow their tile, so the actual size can differ from the laid-out one without any resize
@@ -187,7 +187,7 @@ func dropPreviews(zone: DropZone, targetRect: Rect, originRect: Rect?) -> [DropP
 /// Called on every move event of a tiling window that is dragged with the mouse. Only records what would happen on
 /// drop and shows the preview. The tree is changed in ``applyPendingDragDropIfAny``
 @MainActor
-func updatePendingDragDrop(_ window: Window, mouseLocation: CGPoint, targetWorkspace: Workspace, target: Window?) {
+func updatePendingDragDrop(_ window: Window, mouseLocation: Point, targetWorkspace: Workspace, target: Window?) {
     if let target, let targetRect = target.lastAppliedLayoutPhysicalRect {
         let zone = dropZone(for: mouseLocation, in: targetRect)
         pendingDragDrop = (window, .dropOnWindow(target, zone))
@@ -195,7 +195,7 @@ func updatePendingDragDrop(_ window: Window, mouseLocation: CGPoint, targetWorks
         showDropPreviews(dropPreviews(zone: zone, targetRect: targetRect, originRect: originRect))
     } else if targetWorkspace != window.nodeWorkspace {
         pendingDragDrop = (window, .moveToWorkspace(targetWorkspace))
-        showDropPreviews([DropPreview(rect: targetWorkspace.workspaceMonitor.visibleRectPaddedByOuterGaps, style: .split)])
+        showDropPreviews([DropPreview(rect: targetWorkspace.workspaceMonitorInfo.visibleRectPaddedByOuterGaps, style: .split)])
     } else {
         cancelPendingDragDrop()
     }
@@ -266,7 +266,7 @@ private final class DropPreviewPanel: NSPanel {
         // AeroSpace's Rect has its origin at the top-left of the main monitor, with y pointing down.
         // Cocoa window frames have their origin at the bottom-left, with y pointing up
         let rect = preview.rect
-        let frame = NSRect(x: rect.minX, y: mainMonitor.height - rect.maxY, width: rect.width, height: rect.height)
+        let frame = NSRect(x: rect.minX, y: mainMonitorInfo.height - rect.maxY, width: rect.width, height: rect.height)
         if frame != self.frame { setFrame(frame, display: true) }
         if !isVisible { orderFrontRegardless() }
     }
